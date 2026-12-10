@@ -13,7 +13,7 @@
 <main class="settings-page">
   <div class="top"><a class="brand" href="/"><span class="dot">✳</span> Личный архив</a><a href="/">← К проектам</a></div>
   <h1>Настройки<span class="dot">.</span></h1>
-  <p class="settings-intro">Пути, модели и то, как выглядит ваш каталог.</p>
+  <p class="settings-intro">Пути, сервис озвучки и то, как выглядит ваш каталог.</p>
   <section class="settings-card" aria-labelledby="interface-heading">
     <h2 id="interface-heading">Интерфейс</h2>
     <p>Эти предпочтения сохраняются в браузере и применяются сразу.</p>
@@ -40,22 +40,15 @@
         <label for="games_root">Игры</label><input id="games_root" name="games_root" type="text" required spellcheck="false">
         <span class="field-help">Можно использовать <code>~</code> для домашней папки.</span>
       </section>
-      <section class="settings-card"><h2>Модели и голоса</h2><p>Пути к уже установленным локальным моделям.</p>
-        <label for="voices_dir">Голоса Piper</label><input id="voices_dir" name="voices_dir" type="text" required spellcheck="false">
-        <label for="qwen_tts_model">Qwen TTS · озвучивание</label><input id="qwen_tts_model" name="qwen_tts_model" type="text" required spellcheck="false">
-        <label for="qwen_asr_model">Qwen ASR · распознавание</label><input id="qwen_asr_model" name="qwen_asr_model" type="text" required spellcheck="false">
-        <span class="field-help">Относительные пути отсчитываются от папки сайта.</span>
+      <section class="settings-card"><h2>Озвучка</h2><p>Движки и модели настраиваются в сервисе speech-studio.</p>
+        <label for="speech_service_url">Адрес сервиса</label><input id="speech_service_url" name="speech_service_url" type="text" required spellcheck="false">
+        <span class="field-help">Например, <code>http://127.0.0.1:8766</code>. Хвостовой <code>/</code> не нужен.</span>
+        <span id="speech-service-status" class="field-help" role="status"></span>
+        <span id="openai-key-status" class="field-help"></span>
       </section>
       <details class="settings-card settings-advanced"><summary>Дополнительные параметры</summary>
         <div class="advanced-grid">
-          <div><label for="piper_python">Python для Piper</label><input id="piper_python" name="piper_python" type="text" required spellcheck="false">
-            <label for="mlx_python">Python для Qwen / MLX</label><input id="mlx_python" name="mlx_python" type="text" required spellcheck="false">
-            <label for="f5_python">Python для F5‑TTS и RUAccent</label><input id="f5_python" name="f5_python" type="text" required spellcheck="false">
-            <label for="openai_model">Модель OpenAI</label><input id="openai_model" name="openai_model" type="text" required spellcheck="false"><span id="openai-key-status" class="field-help"></span>
-          </div>
-          <div><label for="port">Порт сервера</label><input id="port" name="port" type="number" min="1" max="65535" step="1" required>
-            <div class="two-fields"><div><label for="f5_timeout">F5‑TTS, секунд</label><input id="f5_timeout" name="f5_timeout" type="number" min="1" step="1" required></div><div><label for="qwen_timeout">TTS, секунд</label><input id="qwen_timeout" name="qwen_timeout" type="number" min="1" step="1" required></div><div><label for="asr_timeout">ASR, секунд</label><input id="asr_timeout" name="asr_timeout" type="number" min="1" step="1" required></div><div><label for="piper_timeout">Piper, секунд</label><input id="piper_timeout" name="piper_timeout" type="number" min="1" step="1" required></div><div><label for="piper_sentence_silence">Пауза Piper, с</label><input id="piper_sentence_silence" name="piper_sentence_silence" type="number" min="0" max="10" step="0.05" required></div></div>
-          </div>
+          <div><label for="port">Порт сервера</label><input id="port" name="port" type="number" min="1" max="65535" step="1" required></div>
         </div>
       </details>
     </div>

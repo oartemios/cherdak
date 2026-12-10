@@ -31,8 +31,6 @@ SPEECH_GET_ENDPOINTS = frozenset((
     '/api/speech-job', '/api/speech-part', '/api/speech-parts', '/api/speech-timeline',
     '/api/speech-latest', '/api/voices',
 ))
-# Engine settings checked by the speech service rather than by the catalogue.
-SPEECH_PATH_KEYS = ('voices_dir', 'qwen_tts_model', 'qwen_asr_model', 'piper_python', 'mlx_python', 'f5_python')
 SPEECH_TIMEOUT = 900
 SPEECH_STATUS_TIMEOUT = 2
 SPEECH_UNAVAILABLE = {'error': 'Сервис озвучки недоступен. Запустите speech-studio.'}
@@ -88,14 +86,10 @@ class Handler(BaseHTTPRequestHandler):
     def settings_state(self):
         result = CONFIG.read(SETTINGS)
         status = speech_status()
-        checks = status.get('path_checks') if status else None
-        checks = checks if isinstance(checks, dict) else {}
         result['generation_active'] = bool(status.get('generation_active')) if status else False
         result['openai_key_configured'] = bool(status.get('openai_key_configured')) if status else False
         configured = validate_settings(result['values'])
-        path_checks = {'books_root': configured.books_root.is_dir(), 'games_root': configured.games_root.is_dir()}
-        path_checks.update({name: bool(checks.get(name)) for name in SPEECH_PATH_KEYS})
-        result['path_checks'] = path_checks
+        result['path_checks'] = {'books_root': configured.books_root.is_dir(), 'games_root': configured.games_root.is_dir()}
         result['speech_service'] = {'available': status is not None, 'url': SETTINGS.speech_service_url}
         return result
     def proxy_speech(self):

@@ -20,6 +20,7 @@ DEAD_SERVICE = 'http://127.0.0.1:1'
 STATUS = {
     'generation_active': True,
     'openai_key_configured': True,
+    # The service may still report engine paths; the catalogue only exposes its own local paths.
     'path_checks': {'voices_dir': True, 'qwen_tts_model': True, 'qwen_asr_model': False,
                     'piper_python': True, 'mlx_python': False, 'f5_python': True},
 }
@@ -199,8 +200,9 @@ class ProxyTests(unittest.TestCase):
         data = json.loads(body)
         self.assertTrue(data['generation_active'])
         self.assertTrue(data['openai_key_configured'])
-        self.assertEqual(data['path_checks'], {'books_root': True, 'games_root': False} | STATUS['path_checks'])
+        self.assertEqual(data['path_checks'], {'books_root': True, 'games_root': False})
         self.assertEqual(data['speech_service'], {'available': True, 'url': self.stub_url})
+        self.assertEqual(set(data['values']), {'books_root', 'games_root', 'port', 'speech_service_url'})
         self.assertIn('values', data)
         self.assertIn('revision', data)
         self.assertIn('restart_required', data)
@@ -212,9 +214,7 @@ class ProxyTests(unittest.TestCase):
         data = json.loads(body)
         self.assertFalse(data['generation_active'])
         self.assertFalse(data['openai_key_configured'])
-        self.assertEqual(data['path_checks'], {'books_root': True, 'games_root': False,
-                                               'voices_dir': False, 'qwen_tts_model': False, 'qwen_asr_model': False,
-                                               'piper_python': False, 'mlx_python': False, 'f5_python': False})
+        self.assertEqual(data['path_checks'], {'books_root': True, 'games_root': False})
         self.assertEqual(data['speech_service'], {'available': False, 'url': DEAD_SERVICE})
 
     def test_proxy_uses_long_read_timeout_and_drops_origin(self):

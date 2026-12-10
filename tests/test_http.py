@@ -96,6 +96,8 @@ class HTTPTests(unittest.TestCase):
         _, _, body = self.get('/api/settings')
         config = json.loads(body)
         self.assertFalse(config['restart_required'])
+        self.assertEqual(set(config['values']), {'books_root', 'games_root', 'port', 'speech_service_url'})
+        self.assertEqual(set(config['path_checks']), {'books_root', 'games_root'})
         self.assertEqual(config['speech_service'], {'available': False, 'url': 'http://127.0.0.1:1'})
         changed = dict(config['values'], port=9876)
         _, _, body = self.post('/api/settings', {'values': changed, 'revision': config['revision']})
