@@ -13,5 +13,6 @@
   "piper_timeout": 120,
   "asr_timeout": 300,
   "piper_sentence_silence": 0.45,
-  "openai_model": "gpt-4o-mini-tts"
+  "openai_model": "gpt-4o-mini-tts",
+  "speech_service_url": "http://127.0.0.1:8766"
 }

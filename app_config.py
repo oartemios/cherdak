@@ -23,6 +23,7 @@ class Settings:
     asr_timeout: int
     piper_sentence_silence: float
     openai_model: str
+    speech_service_url: str
 
 
 def default_values():
@@ -42,6 +43,7 @@ def default_values():
         'asr_timeout': 300,
         'piper_sentence_silence': 0.45,
         'openai_model': 'gpt-4o-mini-tts',
+        'speech_service_url': 'http://127.0.0.1:8766',
     }
 
 
@@ -74,6 +76,13 @@ def validate_settings(values):
         raise ValueError('piper_sentence_silence must be between 0 and 10 seconds')
     if not isinstance(data['openai_model'], str) or not data['openai_model'].strip():
         raise ValueError('openai_model must be a non-empty string')
+    # The service address is stored without a trailing slash so paths can be appended as is.
+    if not isinstance(data['speech_service_url'], str) or not data['speech_service_url'].strip():
+        raise ValueError('speech_service_url must be a non-empty URL')
+    service_url = data['speech_service_url'].strip().rstrip('/')
+    if not service_url.startswith(('http://', 'https://')) or not service_url.split('://', 1)[1]:
+        raise ValueError('speech_service_url must start with http:// or https://')
+    data['speech_service_url'] = service_url
     return Settings(**data)
 
 
