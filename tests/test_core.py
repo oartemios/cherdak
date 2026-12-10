@@ -17,10 +17,7 @@ class ConfigTests(unittest.TestCase):
             settings = app_config.load_settings(Path(folder) / 'absent.json')
         self.assertEqual(settings.books_root, Path.home() / 'Documents/stories/books')
         self.assertEqual(settings.games_root, (Path.home() / 'Development/games').resolve())
-        self.assertEqual(settings.qwen_tts_model, app_config.BASE / 'models/qwen3-tts-0.6b')
         self.assertEqual(settings.port, 8765)
-        self.assertEqual(settings.piper_python, app_config.BASE / '.piper-env/bin/python')
-        self.assertEqual(settings.mlx_python, app_config.BASE / '.clone-env/bin/python')
         self.assertEqual(settings.speech_service_url, 'http://127.0.0.1:8766')
 
     def test_overrides_and_invalid_values(self):
@@ -30,7 +27,7 @@ class ConfigTests(unittest.TestCase):
             settings = app_config.load_settings(config)
             self.assertEqual(settings.games_root, Path('/tmp/example-games'))
             self.assertEqual(settings.port, 9000)
-            for value in ({'port': 0}, {'port': True}, {'unexpected': 1}, {'qwen_timeout': -1}):
+            for value in ({'port': 0}, {'port': True}, {'unexpected': 1}, {'piper_timeout': 60}):
                 config.write_text(json.dumps(value))
                 with self.assertRaises(ValueError):
                     app_config.load_settings(config)

@@ -3,13 +3,10 @@ const save = document.querySelector('#save-settings');
 const message = document.querySelector('#server-message');
 const browserStatus = document.querySelector('#ui-status');
 const keyStatus = document.querySelector('#openai-key-status');
+const serviceStatus = document.querySelector('#speech-service-status');
 const voice = document.querySelector('#ui-voice');
-const fields = [
-  'books_root', 'games_root', 'voices_dir', 'qwen_tts_model', 'qwen_asr_model',
-  'piper_python', 'mlx_python', 'f5_python', 'f5_timeout', 'port', 'qwen_timeout', 'piper_timeout',
-  'asr_timeout', 'piper_sentence_silence', 'openai_model',
-];
-const numericFields = new Set(['port', 'f5_timeout', 'qwen_timeout', 'piper_timeout', 'asr_timeout', 'piper_sentence_silence']);
+const fields = ['books_root', 'games_root', 'port', 'speech_service_url'];
+const numericFields = new Set(['port']);
 let revision = null;
 let generationActive = false;
 
@@ -89,15 +86,21 @@ loadVoices();
 
 function renderPathChecks(data) {
   if (!data.path_checks) return;
-  const labels = {books_root:'книги', games_root:'игры', voices_dir:'голоса Piper', qwen_tts_model:'Qwen TTS', qwen_asr_model:'Qwen ASR', piper_python:'Python Piper', mlx_python:'Python MLX', f5_python:'Python F5‑TTS'};
+  const labels = {books_root:'книги', games_root:'игры'};
   const missing = Object.entries(data.path_checks).filter(([, found]) => !found).map(([key]) => labels[key] || key);
   const target = document.querySelector('#path-status');
   target.hidden = missing.length === 0;
   target.textContent = missing.length ? 'Не найдены сохранённые пути: ' + missing.join(', ') + '. Проверьте их перед перезапуском.' : '';
 }
 
+function renderServiceStatus(data) {
+  const available = Boolean(data.speech_service && data.speech_service.available);
+  serviceStatus.textContent = available ? 'Сервис озвучки доступен.' : 'Сервис озвучки недоступен.';
+}
+
 function renderPending(data, saved = false) {
   renderPathChecks(data);
+  renderServiceStatus(data);
   if (typeof data.generation_active === 'boolean') generationActive = data.generation_active;
   if (data.restart_required) {
     const busy = generationActive ? ' Сейчас есть активная генерация — дождитесь её завершения перед перезапуском.' : '';
