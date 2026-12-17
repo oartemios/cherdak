@@ -26,3 +26,4 @@ config.local.json
 
 # Private local voice experiments
 artifacts/
+.casting.sqlite3

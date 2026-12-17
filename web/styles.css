@@ -207,56 +207,73 @@ body.light #speech-panel {
 .synthetic-age-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #speech-panel .synthetic-age-row label { margin: 0; }
 #speech-panel #synthetic-age { width: 5em; }
-.speech-generation { margin-top: 12px; }
-#speech-panel #prepare-speech {
-  flex: 1;
+.speech-generation {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--speech-border);
+}
+.speech-generation h3 {
+  margin: 0 0 8px;
+  font: 600 14px system-ui;
+}
+#speech-start-hint, #speech-status { line-height: 1.45; }
+#speech-status:empty { display: none; }
+#speech-panel #prepare-speech,
+#speech-panel .speech-play-action {
   min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: var(--speech-primary);
   color: var(--speech-primary-ink);
-  border-color: transparent;
+  font-size: 13px;
   font-weight: 650;
 }
+#speech-panel #prepare-speech { flex: 1; }
+#speech-panel #prepare-speech.is-secondary,
+#speech-panel .speech-stop-action,
+#speech-panel #preview-selection {
+  border-color: var(--speech-border);
+  background: var(--speech-surface);
+  color: var(--speech-ink);
+}
+#speech-panel #preview-selection { min-height: 38px; border: 1px solid var(--speech-border); }
 #speech-panel .speech-text-action {
   display: block;
   width: 100%;
-  padding: 8px 0;
-  margin-top: 6px;
+  padding: 8px;
+  margin-top: 8px;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--speech-accent);
   font-size: 12px;
 }
 .speech-text-action:hover { text-decoration: underline; }
 #speech-panel .speech-player { border-color: var(--speech-border); }
-#speech-panel #speak {
-  background: var(--speech-primary);
-  color: var(--speech-primary-ink);
-  border-color: transparent;
+#speech-panel .speech-stop-action,
+#speech-panel .speech-reset-action {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--speech-border);
+  border-radius: 9px;
+  font-size: 12px;
 }
-
-#speech-panel .speech-player #speak,
-#speech-panel .speech-player #stop {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 18px;
-}
-#speech-panel .speech-player #stop {
-  background: var(--speech-surface);
-  color: var(--speech-ink);
-  border-color: var(--speech-border);
-}
+#speech-panel .speech-reset-action { color: #ff9a9a; }
+body.light #speech-panel .speech-reset-action { color: #a22130; }
+#speech-panel :is(.speech-stop-action, .speech-play-action, #prepare-speech):disabled { opacity: .45; }
+#speech-panel #pause-generation { width: 100%; }
 
 .speech-player-row {
   display: grid;
-  grid-template-columns: 40px 40px auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
   color: var(--speech-ink);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+.speech-player-row :is(#speak, #stop) { grid-column: 1 / -1; }
 .speech-player-row input[type="range"] {
   width: 100%;
   min-width: 0;
@@ -332,3 +349,61 @@ body.light .markdown {
 .markdown-callout-title { font-weight: 700; }
 .markdown-callout > p:first-of-type { margin-top: .35em; }
 .markdown-callout > :last-child { margin-bottom: 0; }
+
+.speech-transfer{display:flex;gap:8px;align-items:center;margin:8px 0}
+
+/* Voice casting page */
+.casting-page{max-width:1100px;padding-top:12px}
+.casting-page .top{min-height:48px}
+.casting-intro{color:#9ca8b8;margin:0 0 22px;font-size:14px;line-height:1.5}
+.casting-panel{min-width:0;padding:20px;border:1px solid #303741;background:#1a1f27;border-radius:12px}
+.casting-panel>label,.casting-field>label{display:block;margin:14px 0 5px;font-size:12px;color:#c3ccda}
+.casting-panel>label:first-child{margin-top:0}
+.casting-panel textarea,.casting-panel input[type=text],.casting-panel select,.casting-save-panel input[type=text],.casting-save-panel select{width:100%;padding:9px 11px;border:1px solid #39424e;border-radius:8px;background:#1b2028;color:#e8ebef;font:inherit;font-size:13px;line-height:1.5}
+.casting-panel textarea{resize:vertical;min-height:64px}
+.casting-panel textarea:focus,.casting-panel input:focus,.casting-save-panel input:focus,.casting-save-panel select:focus{outline:2px solid #a8baff;outline-offset:1px}
+.casting-hint{display:block;margin:5px 0 0;color:#9ca8b8;font-size:11px;line-height:1.4}
+.casting-emotions{margin:16px 0 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:10px 16px}
+.casting-emotions legend{margin-bottom:6px;font-size:12px;color:#c3ccda}
+.casting-check,.casting-emotions label{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#e8ebef;cursor:pointer}
+.casting-check input,.casting-emotions input{width:auto;accent-color:#a8baff}
+.casting-row{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;margin-top:14px}
+.casting-field{flex:1 1 220px;min-width:0}
+.casting-row>.casting-check{margin-bottom:11px}
+.casting-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+.casting-actions button{background:#a8baff;color:#151a25;border-color:#a8baff;font-weight:600}
+.casting-actions button:hover{background:#c4d0ff;border-color:#c4d0ff}
+.casting-actions button:disabled{opacity:.55}
+.casting-status{font-size:12px;color:#a5b5c8}
+.casting-status.error{color:#ff8f8f}
+.casting-section{margin-top:30px}
+.casting-section h2{font:600 20px Inter,sans-serif;margin:0 0 14px}
+.casting-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.casting-card{min-width:0;padding:16px;border:1px solid #303741;background:#1a1f27;border-radius:12px}
+.casting-card h3{margin:0 0 10px;font:600 16px Inter,sans-serif;overflow-wrap:anywhere}
+.casting-card audio{display:block;width:100%;margin-bottom:10px}
+.casting-meta{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px;color:#a9b6c8}
+.casting-saved{margin:9px 0 0;font-size:12px;color:#8ee6a0}
+.casting-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.casting-card-actions button,.casting-session-delete,.casting-save-panel button{font-size:12px;padding:7px 11px}
+.casting-danger{color:#ff9a9a}
+.casting-danger:hover{border-color:#d97a7a;color:#ffc2c2}
+.casting-save-panel{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #303741}
+.casting-save-panel label{font-size:12px;color:#c3ccda}
+.casting-save-panel label input[type=text],.casting-save-panel label select{display:block;margin-top:5px}
+.casting-save-panel .casting-check{display:flex}
+.casting-session{position:relative;margin-bottom:12px;padding:14px 16px;border:1px solid #303741;background:#1a1f27;border-radius:12px}
+.casting-session summary{cursor:pointer;padding-right:150px;font-size:13px;color:#dbe3ee;overflow-wrap:anywhere}
+.casting-session-delete{position:absolute;right:14px;top:11px}
+.casting-session-body{margin-top:12px}
+.casting-session-text{margin:0 0 12px;font-size:12px;color:#a9b6c8;line-height:1.5}
+body.light .casting-panel,body.light .casting-card,body.light .casting-session{background:#fff;border-color:#dce2ea}
+body.light .casting-intro,body.light .casting-hint,body.light .casting-status,body.light .casting-meta,body.light .casting-session-text{color:#5e6c7d}
+body.light .casting-panel>label,body.light .casting-field>label,body.light .casting-emotions legend,body.light .casting-save-panel label,body.light .casting-check,body.light .casting-emotions label,body.light .casting-session summary{color:#27364b}
+body.light .casting-panel textarea,body.light .casting-panel input[type=text],body.light .casting-panel select,body.light .casting-save-panel input[type=text],body.light .casting-save-panel select{background:#f7f9fc;color:#202938;border-color:#c8d2df}
+body.light .casting-actions button{background:#506b9f;color:white;border-color:#506b9f}
+body.light .casting-actions button:hover{background:#6380b8;border-color:#6380b8}
+body.light .casting-saved{color:#207a3c}
+body.light .casting-danger{color:#b33636}
+body.light .casting-save-panel{border-color:#dce2ea}
+@media(max-width:640px){.casting-panel{padding:16px}.casting-session summary{padding-right:0;padding-bottom:8px}.casting-session-delete{position:static;margin-top:8px}}
