@@ -1,6 +1,8 @@
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
+import base64
+import binascii
 import json
 import os
 import urllib.request
@@ -14,18 +16,21 @@ import shutil
 from app_config import BASE, SETTINGS, validate_settings
 from catalog_paths import valid_note_path as validate_note_path
 from notes_store import NotesStore
+from casting_store import CastingStore
 from config_store import ConfigStore, ConfigurationConflict
 
 ROOTS = {'books': SETTINGS.books_root, 'games': SETTINGS.games_root}
 
 NOTES = NotesStore(BASE / '.notes.sqlite3')
 CONFIG = ConfigStore(BASE)
+CASTING = CastingStore(BASE / '.casting.sqlite3', BASE)
 
 # Speech generation lives in the separate speech-studio service; the catalogue only proxies it.
 SPEECH_POST_ENDPOINTS = frozenset((
     '/api/speech', '/api/speech-preview', '/api/speech-job', '/api/speech-pause',
     '/api/speech-regenerate', '/api/speech-regenerate-stop', '/api/speech-reset',
     '/api/transcribe-sample', '/api/synthetic-voice-save', '/api/voice-rename', '/api/voice-sample',
+    '/api/voice-casting',
 ))
 SPEECH_GET_ENDPOINTS = frozenset((
     '/api/speech-job', '/api/speech-part', '/api/speech-parts', '/api/speech-timeline',
@@ -79,6 +84,50 @@ def valid_note_path(kind, path):
     return validate_note_path(ROOTS, kind, path)
 
 
+CASTING_EMOTIONS = ('neutral', 'joy', 'anxiety', 'anger', 'whisper')
+CASTING_BODY_LIMIT = 10_000
+HEX32 = re.compile(r'[0-9a-f]{32}')
+
+
+def validate_casting_request(data):
+    """Validate a casting request according to the contract and return normalized fields."""
+    if not isinstance(data, dict):
+        raise ValueError('Некорректный запрос.')
+    description = data.get('description')
+    if not isinstance(description, str):
+        raise ValueError('Описание должно быть строкой.')
+    description = description.strip()
+    if not 10 <= len(description) <= 1000:
+        raise ValueError('Описание должно содержать от 10 до 1000 символов.')
+    text = data.get('text')
+    if not isinstance(text, str):
+        raise ValueError('Текст должен быть строкой.')
+    text = text.strip()
+    if not 1 <= len(text) <= 300:
+        raise ValueError('Текст должен содержать от 1 до 300 символов.')
+    emotions = data.get('emotions', ['neutral'])
+    if not isinstance(emotions, list) or not 1 <= len(emotions) <= 5:
+        raise ValueError('Нужно выбрать от 1 до 5 эмоций.')
+    if any(not isinstance(item, str) or item not in CASTING_EMOTIONS for item in emotions):
+        raise ValueError('Неизвестная эмоция.')
+    if len(set(emotions)) != len(emotions):
+        raise ValueError('Эмоции не должны повторяться.')
+    seeds = data.get('seeds', [42])
+    if not isinstance(seeds, list) or not 1 <= len(seeds) <= 4:
+        raise ValueError('Нужно указать от 1 до 4 сидов.')
+    for seed in seeds:
+        if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= 2147483647:
+            raise ValueError('Сиды должны быть целыми числами от 0 до 2147483647.')
+    if len(set(seeds)) != len(seeds):
+        raise ValueError('Сиды не должны повторяться.')
+    similarity = data.get('similarity', False)
+    if not isinstance(similarity, bool):
+        raise ValueError('Параметр similarity должен быть булевым.')
+    if len(emotions) * len(seeds) > 12:
+        raise ValueError('Слишком много кандидатов: не более 12.')
+    return {'description': description, 'text': text, 'emotions': emotions, 'seeds': seeds, 'similarity': similarity}
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, value, status=200):
         data = json.dumps(value, ensure_ascii=False).encode()
@@ -111,11 +160,136 @@ class Handler(BaseHTTPRequestHandler):
         if response_type: self.send_header('Content-Type', response_type)
         self.send_header('Content-Length', str(len(payload)))
         self.end_headers(); self.wfile.write(payload)
+    def read_json_body(self, limit):
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            raise ValueError('Некорректный размер запроса.')
+        if length <= 0 or length > limit:
+            # Drain modest oversized bodies so the client receives the 400 instead of a connection reset.
+            if 0 < length <= 1_000_000:
+                self.rfile.read(length)
+            raise ValueError('Некорректный размер запроса.')
+        return json.loads(self.rfile.read(length))
+    def forward_speech_response(self, status, content_type, payload):
+        self.send_response(status)
+        if content_type: self.send_header('Content-Type', content_type)
+        self.send_header('Content-Length', str(len(payload)))
+        self.end_headers(); self.wfile.write(payload)
+    def casting_generate(self):
+        try:
+            request = validate_casting_request(self.read_json_body(CASTING_BODY_LIMIT))
+        except (ValueError, TypeError, UnicodeError) as exc:
+            return self.send_json({'error': str(exc)}, 400)
+        body = json.dumps(request, ensure_ascii=False).encode()
+        try:
+            status, content_type, payload = call_speech_service('POST', '/api/voice-casting', body, 'application/json')
+        except SpeechServiceUnavailable:
+            return self.send_json(SPEECH_UNAVAILABLE, 503)
+        if status != 200:
+            return self.forward_speech_response(status, content_type, payload)
+        try:
+            result = json.loads(payload)
+            if not isinstance(result, dict) or not isinstance(result.get('candidates'), list):
+                raise ValueError
+            candidates = []
+            for item in result['candidates']:
+                if not isinstance(item, dict):
+                    raise ValueError
+                candidates.append({
+                    'name': item['name'], 'emotion': item['emotion'], 'seed': item['seed'],
+                    'instruct': item['instruct'], 'seconds': item['seconds'],
+                    'similarity': item.get('similarity'),
+                    'audio': base64.b64decode(item.get('audio'), validate=True),
+                })
+            session = CASTING.create_session(
+                result.get('description', request['description']),
+                result.get('text', request['text']), candidates)
+        except (ValueError, TypeError, KeyError, binascii.Error, UnicodeError, OSError, sqlite3.Error):
+            return self.send_json({'error': 'Некорректный ответ сервиса озвучки.'}, 502)
+        self.send_json(session)
+    def casting_delete(self):
+        try:
+            data = self.read_json_body(CASTING_BODY_LIMIT)
+            if not isinstance(data, dict):
+                raise ValueError('Некорректный запрос.')
+            session_id = data.get('session')
+            candidate_id = data.get('id')
+            if not isinstance(session_id, str) or not HEX32.fullmatch(session_id):
+                raise ValueError('Некорректный идентификатор сессии.')
+            if candidate_id is not None and (not isinstance(candidate_id, str) or not HEX32.fullmatch(candidate_id)):
+                raise ValueError('Некорректный идентификатор кандидата.')
+        except (ValueError, TypeError, UnicodeError) as exc:
+            return self.send_json({'error': str(exc)}, 400)
+        try:
+            changed = CASTING.delete_candidate(session_id, candidate_id) if candidate_id is not None else CASTING.delete_session(session_id)
+        except (OSError, sqlite3.Error):
+            return self.send_json({'error': 'Не удалось удалить запись.'}, 500)
+        if not changed:
+            return self.send_json({'error': 'Запись не найдена.'}, 404)
+        self.send_json({'ok': True})
+    def casting_save(self):
+        try:
+            data = self.read_json_body(CASTING_BODY_LIMIT)
+            if not isinstance(data, dict):
+                raise ValueError('Некорректный запрос.')
+            session_id = data.get('session')
+            candidate_id = data.get('id')
+            if not isinstance(session_id, str) or not HEX32.fullmatch(session_id):
+                raise ValueError('Некорректный идентификатор сессии.')
+            if not isinstance(candidate_id, str) or not HEX32.fullmatch(candidate_id):
+                raise ValueError('Некорректный идентификатор кандидата.')
+            name = data.get('name')
+            if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
+                raise ValueError('Укажите название голоса.')
+            parent_id = data.get('parent_id')
+            if parent_id is not None and (not isinstance(parent_id, str) or not 1 <= len(parent_id) <= 64):
+                raise ValueError('Некорректный родительский голос.')
+            transfer = data.get('transfer', True)
+            if not isinstance(transfer, bool):
+                raise ValueError('Параметр transfer должен быть булевым.')
+        except (ValueError, TypeError, UnicodeError) as exc:
+            return self.send_json({'error': str(exc)}, 400)
+        try:
+            session = CASTING.get_session(session_id)
+            candidate = next((item for item in session['candidates'] if item['id'] == candidate_id), None) if session else None
+            audio = CASTING.read_audio(session_id, candidate_id) if candidate else None
+        except (OSError, sqlite3.Error):
+            return self.send_json({'error': 'Не удалось прочитать сессию.'}, 500)
+        if not session or not candidate:
+            return self.send_json({'error': 'Кандидат не найден.'}, 404)
+        if audio is None:
+            return self.send_json({'error': 'Аудиофайл кандидата не найден.'}, 404)
+        payload = {
+            'audio': base64.b64encode(audio).decode('ascii'), 'transcript': session['text'],
+            'name': name.strip(), 'emotion': candidate['emotion'],
+            'parent_id': parent_id or None, 'transfer': transfer,
+        }
+        try:
+            status, content_type, body = call_speech_service('POST', '/api/voice-sample', json.dumps(payload, ensure_ascii=False).encode(), 'application/json')
+        except SpeechServiceUnavailable:
+            return self.send_json(SPEECH_UNAVAILABLE, 503)
+        if status != 200:
+            return self.forward_speech_response(status, content_type, body)
+        try:
+            result = json.loads(body)
+        except (ValueError, UnicodeError):
+            return self.send_json({'error': 'Некорректный ответ сервиса озвучки.'}, 502)
+        if isinstance(result, dict) and isinstance(result.get('id'), str):
+            try:
+                CASTING.mark_saved(session_id, candidate_id, result['id'])
+            except (OSError, sqlite3.Error):
+                pass
+        self.forward_speech_response(status, content_type, body)
     def do_POST(self):
         if self.headers.get('Origin') not in (None, f'http://127.0.0.1:{self.server.server_port}', f'http://localhost:{self.server.server_port}'):
             return self.send_error(403)
-        if urlparse(self.path).path in SPEECH_POST_ENDPOINTS:
+        route = urlparse(self.path).path
+        if route in SPEECH_POST_ENDPOINTS:
             return self.proxy_speech()
+        if route == '/api/casting/generate': return self.casting_generate()
+        if route == '/api/casting/delete': return self.casting_delete()
+        if route == '/api/casting/save': return self.casting_save()
         if self.path == '/api/settings':
             try:
                 length = int(self.headers.get('Content-Length', '0'))
@@ -192,6 +366,35 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path in SPEECH_GET_ENDPOINTS:
             return self.proxy_speech()
+        if url.path == '/api/casting/sessions':
+            try:
+                return self.send_json({'sessions': CASTING.list_sessions()})
+            except (OSError, sqlite3.Error):
+                return self.send_json({'error': 'Не удалось прочитать сессии.'}, 500)
+        if url.path == '/api/casting/session':
+            q = parse_qs(url.query); session_id = q.get('id', [''])[0]
+            if not HEX32.fullmatch(session_id):
+                return self.send_json({'error': 'Некорректный идентификатор сессии.'}, 400)
+            try:
+                session = CASTING.get_session(session_id)
+            except (OSError, sqlite3.Error):
+                return self.send_json({'error': 'Не удалось прочитать сессию.'}, 500)
+            if not session:
+                return self.send_json({'error': 'Сессия не найдена.'}, 404)
+            return self.send_json(session)
+        if url.path == '/api/casting/audio':
+            q = parse_qs(url.query); session_id = q.get('session', [''])[0]; candidate_id = q.get('id', [''])[0]
+            if not HEX32.fullmatch(session_id) or not HEX32.fullmatch(candidate_id):
+                return self.send_json({'error': 'Некорректный идентификатор файла.'}, 400)
+            try:
+                path = CASTING.audio_path(session_id, candidate_id)
+                data = path.read_bytes() if path is not None else None
+            except (OSError, sqlite3.Error):
+                data = None
+            if data is None:
+                return self.send_json({'error': 'Аудиофайл не найден.'}, 404)
+            self.send_response(200); self.send_header('Content-Type', 'audio/wav'); self.send_header('Content-Length', str(len(data))); self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(data)
+            return
         if url.path == '/api/settings':
             try:
                 return self.send_json(self.settings_state())
@@ -276,12 +479,15 @@ class Handler(BaseHTTPRequestHandler):
                     raw = target.read_bytes()
                     self.send_json({'directory': False, 'content': raw.decode('utf-8'), 'source_hash': hashlib.sha256(raw).hexdigest()})
             except (OSError, UnicodeError): self.send_error(415, 'Cannot display this file')
-        elif url.path in ('/assets/app.js', '/assets/styles.css', '/assets/sidebar.js', '/assets/markdown.js', '/assets/vendor/markdown-it.mjs', '/assets/canvas.js', '/assets/notes.js', '/assets/speech.js', '/assets/settings.js'):
-            asset = {'/assets/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/assets/styles.css': ('styles.css', 'text/css; charset=utf-8'), '/assets/sidebar.js': ('sidebar.js', 'text/javascript; charset=utf-8'), '/assets/vendor/markdown-it.mjs': ('vendor/markdown-it.mjs', 'text/javascript; charset=utf-8'), '/assets/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'), '/assets/canvas.js': ('canvas.js', 'text/javascript; charset=utf-8'), '/assets/notes.js': ('notes.js', 'text/javascript; charset=utf-8'), '/assets/speech.js': ('speech.js', 'text/javascript; charset=utf-8'), '/assets/settings.js': ('settings.js', 'text/javascript; charset=utf-8')}[url.path]
+        elif url.path in ('/assets/app.js', '/assets/styles.css', '/assets/sidebar.js', '/assets/markdown.js', '/assets/vendor/markdown-it.mjs', '/assets/canvas.js', '/assets/notes.js', '/assets/speech.js', '/assets/settings.js', '/assets/casting.js'):
+            asset = {'/assets/app.js': ('app.js', 'text/javascript; charset=utf-8'), '/assets/styles.css': ('styles.css', 'text/css; charset=utf-8'), '/assets/sidebar.js': ('sidebar.js', 'text/javascript; charset=utf-8'), '/assets/vendor/markdown-it.mjs': ('vendor/markdown-it.mjs', 'text/javascript; charset=utf-8'), '/assets/markdown.js': ('markdown.js', 'text/javascript; charset=utf-8'), '/assets/canvas.js': ('canvas.js', 'text/javascript; charset=utf-8'), '/assets/notes.js': ('notes.js', 'text/javascript; charset=utf-8'), '/assets/speech.js': ('speech.js', 'text/javascript; charset=utf-8'), '/assets/settings.js': ('settings.js', 'text/javascript; charset=utf-8'), '/assets/casting.js': ('casting.js', 'text/javascript; charset=utf-8')}[url.path]
             data = (BASE / 'web' / asset[0]).read_bytes()
             self.send_response(200); self.send_header('Content-Type', asset[1]); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
         elif url.path == '/settings':
             data = (BASE / 'web' / 'settings.html').read_bytes()
+            self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
+        elif url.path == '/casting':
+            data = (BASE / 'web' / 'casting.html').read_bytes()
             self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
         elif url.path in ('/', '/project'):
             data = (BASE / 'web' / 'index.html').read_bytes()

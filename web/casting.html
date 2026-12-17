@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Кастинг голосов — Мои миры</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<main class="casting-page">
+  <div class="top">
+    <a class="brand" href="/"><span class="dot">✳</span> Личный архив</a>
+    <div class="top-actions">
+      <a class="settings-link" href="/settings" aria-label="Настройки" title="Настройки">⚙ <span>Настройки</span></a>
+    </div>
+  </div>
+  <h1>Кастинг голосов<span class="dot">.</span></h1>
+  <p class="casting-intro">Опишите голос и выберите эмоции — сервис озвучки сгенерирует несколько кандидатов. Прослушайте их и сохраните понравившийся тембр в свои голоса.</p>
+  <form id="casting-form" class="casting-form" novalidate>
+    <section class="casting-panel">
+      <label for="casting-description">Описание голоса</label>
+      <textarea id="casting-description" rows="3" maxlength="1000" spellcheck="false" required>A Russian speaking man, approximately 45 years old, deep slightly hoarse baritone voice, clear diction and natural conversational delivery.</textarea>
+      <span class="casting-hint">Английское описание тембра, 10–1000 символов, без эмоционального суффикса.</span>
+      <label for="casting-text">Фраза для прослушивания</label>
+      <textarea id="casting-text" rows="2" maxlength="300" required>Ну что, начнём. Я давно ждал этого разговора.</textarea>
+      <span class="casting-hint">Русская фраза, 1–300 символов.</span>
+      <fieldset class="casting-emotions">
+        <legend>Эмоции</legend>
+        <label><input type="checkbox" name="emotion" value="neutral" checked> Обычная</label>
+        <label><input type="checkbox" name="emotion" value="joy"> Радость</label>
+        <label><input type="checkbox" name="emotion" value="anxiety"> Тревога</label>
+        <label><input type="checkbox" name="emotion" value="anger"> Раздражение</label>
+        <label><input type="checkbox" name="emotion" value="whisper"> Шёпот</label>
+      </fieldset>
+      <div class="casting-row">
+        <div class="casting-field">
+          <label for="casting-seeds">Сиды</label>
+          <input id="casting-seeds" type="text" value="42" inputmode="numeric" autocomplete="off" spellcheck="false">
+          <span class="casting-hint">Через запятую, 1–4 сида (0–2147483647).</span>
+        </div>
+        <label class="casting-check"><input id="casting-similarity" type="checkbox"> Сравнить похожесть тембра</label>
+      </div>
+      <div class="casting-actions">
+        <button id="generate-casting" type="submit">Подобрать голоса</button>
+        <span id="casting-status" class="casting-status" role="status"></span>
+      </div>
+    </section>
+  </form>
+  <section id="casting-result-section" class="casting-section" hidden>
+    <h2>Кандидаты</h2>
+    <div id="casting-result" class="casting-cards"></div>
+  </section>
+  <section class="casting-section">
+    <h2>Прошлые сессии</h2>
+    <p id="casting-sessions-empty" class="casting-hint">Сохранённых сессий пока нет.</p>
+    <div id="casting-sessions"></div>
+  </section>
+</main>
+<script type="module" src="/assets/casting.js"></script>
+</body>
+</html>

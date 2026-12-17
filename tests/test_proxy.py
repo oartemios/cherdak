@@ -126,17 +126,18 @@ class ProxyTests(unittest.TestCase):
         except HTTPError as error:
             return error.code, error.headers.get('Content-Type'), error.read()
 
-    def test_contract_lists_seventeen_endpoints(self):
+    def test_contract_lists_eighteen_endpoints(self):
         self.assertEqual(server.SPEECH_POST_ENDPOINTS, frozenset({
             '/api/speech', '/api/speech-preview', '/api/speech-job', '/api/speech-pause',
             '/api/speech-regenerate', '/api/speech-regenerate-stop', '/api/speech-reset',
             '/api/transcribe-sample', '/api/synthetic-voice-save', '/api/voice-rename', '/api/voice-sample',
+            '/api/voice-casting',
         }))
         self.assertEqual(server.SPEECH_GET_ENDPOINTS, frozenset({
             '/api/speech-job', '/api/speech-part', '/api/speech-parts', '/api/speech-timeline',
             '/api/speech-latest', '/api/voices',
         }))
-        self.assertEqual(len(server.SPEECH_POST_ENDPOINTS) + len(server.SPEECH_GET_ENDPOINTS), 17)
+        self.assertEqual(len(server.SPEECH_POST_ENDPOINTS) + len(server.SPEECH_GET_ENDPOINTS), 18)
 
     def test_all_post_endpoints_are_forwarded(self):
         for path in sorted(server.SPEECH_POST_ENDPOINTS):
